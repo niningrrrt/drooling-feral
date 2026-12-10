@@ -1,0 +1,5 @@
+{
+  "shockwave_launch": { "sounds": ["dfh_drooling_feral:shockwave_launch"], "subtitle": "subtitles.dfh_drooling_feral.shockwave_launch" },
+  "shockwave_land": { "sounds": ["dfh_drooling_feral:shockwave_land"], "subtitle": "subtitles.dfh_drooling_feral.shockwave_land" },
+  "shockwave_explode": { "sounds": ["dfh_drooling_feral:shockwave_explode"], "subtitle": "subtitles.dfh_drooling_feral.shockwave_explode" }
+}

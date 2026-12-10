@@ -1,0 +1,10 @@
+{
+  "key.dfh_drooling_feral.zoom": "Zoom",
+  "key.dfh_drooling_feral.crawl": "Crawl",
+  "item.dfh_drooling_feral.shockwave_grenade": "Shockwave Grenade",
+  "item.dfh_drooling_feral.shockwave_projectile": "Shockwave Grenade",
+  "entity.dfh_drooling_feral.shockwave_grenade": "Shockwave Grenade",
+  "subtitles.dfh_drooling_feral.shockwave_launch": "Shockwave Grenade thrown",
+  "subtitles.dfh_drooling_feral.shockwave_land": "Shockwave Grenade lands",
+  "subtitles.dfh_drooling_feral.shockwave_explode": "Shockwave Grenade explodes"
+}

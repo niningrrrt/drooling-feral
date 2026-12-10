@@ -1,0 +1,44 @@
+id = "dfh_drooling_feral"
+name = "Drooling Feral Mod"
+version = "0.3.0"
+description = "OOOH LA MIA BOCCA PUZZOLENTE!!"
+authors = ["DFH Productions"]
+# Mod NATIVA: il launcher compila src/ contro la build del gioco fissata in [native] (serve la fiducia
+# nel codice nativo). Nativa perche' il crawl vero ha bisogno di due mixin: nessuna API cambia la posa.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "f1bb66f353cf67f2aa4665293fc75c8d91186fc7"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+# Crawl, lato CLIENT: il gioco chiama `seat_own_stands` a ogni tick subito dopo aver mosso il giocatore di
+# questo PC e scelto la sua posa; all'inizio (HEAD) di quella funzione, se tiene V, lo mettiamo a gattoni.
+# (Solo HEAD: le funzioni del movimento usano `?`, che gli altri tipi di mixin non accettano.)
+[[native.mixin]]
+id = "crawl_client"
+target = "horizon_client::game::passengers::Game<'_>::seat_own_stands"
+kind = "HEAD"
+helper = "src/mixins/crawl_client.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+# Crawl, lato SERVER: il server chiama `block_extinguish_player` subito dopo aver scelto la posa di un
+# giocatore collegato (anche in giocatore singolo); all'inizio (HEAD), se tiene V, lo sdraiamo anche li'.
+[[native.mixin]]
+id = "crawl_server"
+target = "horizon_client::game::extinguish::Game<'_>::block_extinguish_player"
+kind = "HEAD"
+helper = "src/mixins/crawl_server.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+# TAB, lato CLIENT: gli spettatori nella lista dei giocatori non sono piu' grigi/corsivi/in fondo.
+# RETURN sul valore di `remote_tab_players` (la lista del TAB, in multiplayer e in giocatore singolo).
+[[native.mixin]]
+id = "tab_spectators"
+target = "horizon_client::game::remote::Game<'_>::remote_tab_players"
+kind = "RETURN"
+helper = "src/mixins/tab_spectators.rs"
+bindings = [{ name = "value", ty = "Option<(Vec<horizon_client::tab_list::TabPlayer>, bool, Vec<u128>)>", value = "$value" }]
