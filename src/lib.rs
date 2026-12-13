@@ -15,6 +15,8 @@
 mod blockviewer;
 mod corpse;
 mod crawl;
+mod deepsea;
+mod deepsea_client;
 mod gametests;
 mod hudlayout;
 mod shockwave;
@@ -64,6 +66,7 @@ impl Hooks for DroolingFeral {
         );
         crawl::register_payload(r);
         shockwave::register(r);
+        deepsea::register(r);
     }
 
     // ------------------------------------------------------------------ ZOOM (client)
@@ -93,6 +96,7 @@ impl Hooks for DroolingFeral {
         if matches!(event.phase, ServerTickPhase::ServerTickEnd { .. }) {
             crawl::server_tick(host);
             shockwave::server_tick(host);
+            deepsea::server_tick(host);
         }
     }
 
@@ -165,6 +169,43 @@ impl Hooks for DroolingFeral {
     fn living_drops(&self, host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Flow {
         corpse::drops_into_chest(host, event);
         Flow::Continue
+    }
+
+    // ------------------------------------------------------------------ DEEPSEA CHEST (src/deepsea.rs)
+
+    /// Tasto destro su un blocco: la Deepsea Chest la apre solo il proprietario (o chi ha la chiave).
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        deepsea::right_click(host, event)
+    }
+
+    /// Qualcuno inizia a picchiare un blocco: Mining Fatigue VII a chi prova a rompere una Deepsea non sua.
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        deepsea::left_click(host, event);
+        Flow::Continue
+    }
+
+    /// Velocita' di rottura: 0 su una Deepsea Chest non tua.
+    fn player_break_speed(&self, host: HostSide, event: &mut PlayerBreakSpeedEvent) -> Flow {
+        deepsea::break_speed(host, event)
+    }
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        deepsea::break_block(host, event)
+    }
+
+    /// La Deepsea Chest rotta lascia cadere se stessa.
+    fn block_drops(&self, _level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
+        deepsea::block_drops(event)
+    }
+
+    /// Una sola Deepsea Chest a testa.
+    fn entity_place(&self, host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
+        deepsea::entity_place(host, event)
+    }
+
+    /// Menu aperto/chiuso: il coperchio e il suono.
+    fn mod_container_viewers(&self, host: &mut dyn ServerHost, event: &mut ModContainerViewersEvent<'_>) {
+        deepsea::viewers(host, event);
     }
 
     // ------------------------------------------------------------------ SHOCKWAVE GRENADE

@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:furnace",
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 3600000.0,
+    "requires_tool": false,
+    "sounds": "minecraft:chest",
+    "render_shape": "ENTITYBLOCK_ANIMATED",
+    "occludes": false,
+    "push_reaction": "IMMOVEABLE"
+  },
+  "state_properties": {
+    "disguised": { "type": "boolean" },
+    "open": { "type": "boolean" }
+  },
+  "shapes": {
+    "default": [[0.0625, 0.0, 0.0625, 0.9375, 0.875, 0.9375]]
+  },
+  "components": {
+    "minecraft:max_stack_size": 1
+  }
+}

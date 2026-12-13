@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "disguised=false": { "model": "dfh_drooling_feral:block/deepsea_chest" },
+    "disguised=true": { "model": "dfh_drooling_feral:block/deepsea_chest_disguised" }
+  }
+}

@@ -1,0 +1,1 @@
+{ "parent": "minecraft:item/generated", "textures": { "layer0": "dfh_drooling_feral:item/deepsea_chest_key" } }

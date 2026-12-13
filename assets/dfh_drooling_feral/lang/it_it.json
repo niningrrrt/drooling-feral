@@ -6,5 +6,9 @@
   "entity.dfh_drooling_feral.shockwave_grenade": "Shockwave Grenade",
   "subtitles.dfh_drooling_feral.shockwave_launch": "Shockwave Grenade lanciata",
   "subtitles.dfh_drooling_feral.shockwave_land": "Shockwave Grenade atterra",
-  "subtitles.dfh_drooling_feral.shockwave_explode": "Shockwave Grenade esplode"
+  "subtitles.dfh_drooling_feral.shockwave_explode": "Shockwave Grenade esplode",
+  "block.dfh_drooling_feral.deepsea_chest": "Deepsea Chest",
+  "item.dfh_drooling_feral.deepsea_chest_key": "Chiave della Deepsea Chest",
+  "block.dfh_drooling_feral.deepsea_chest.locked": "Questa cassa \u00e8 stata chiusa da %s",
+  "block.dfh_drooling_feral.deepsea_chest.only_one": "Hai gi\u00e0 una Deepsea Chest a %s"
 }
