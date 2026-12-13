@@ -21,11 +21,13 @@ pub struct Place {
 pub struct Choice {
     pub background: bool,
     pub place: Option<Place>,
+    /// Tolto con la X nell'editor.
+    pub hidden: bool,
 }
 
 impl Default for Choice {
     fn default() -> Self {
-        Self { background: true, place: None }
+        Self { background: true, place: None, hidden: false }
     }
 }
 
@@ -36,6 +38,7 @@ pub fn parse(text: &str) -> Choice {
         let words: Vec<&str> = line.split_whitespace().collect();
         match words.as_slice() {
             ["background", value] => choice.background = *value != "false",
+            ["hidden", "blockviewer"] => choice.hidden = true,
             ["blockviewer", cx, cy, scale] => {
                 if let (Ok(cx), Ok(cy), Ok(scale)) = (cx.parse::<f32>(), cy.parse::<f32>(), scale.parse::<f32>()) {
                     if cx.is_finite() && cy.is_finite() && scale.is_finite() {
@@ -59,7 +62,7 @@ struct Cache {
     checked: Option<Instant>,
 }
 
-static CACHE: Mutex<Cache> = Mutex::new(Cache { choice: Choice { background: true, place: None }, modified: None, checked: None });
+static CACHE: Mutex<Cache> = Mutex::new(Cache { choice: Choice { background: true, place: None, hidden: false }, modified: None, checked: None });
 
 fn path(host: &dyn ClientHost) -> PathBuf {
     host.instance_dir().join("config").join("dfh_drooling_feral_addons").join("hud_layout.txt")

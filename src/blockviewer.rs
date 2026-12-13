@@ -71,6 +71,9 @@ pub fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     // --- dove: il posto scelto nell'editor della Addons, se c'e', altrimenti in alto al centro,
     // sotto le barre dei boss (3 pixel di spazio).
     let choice = hudlayout::current(host);
+    if choice.hidden {
+        return;
+    }
     let (at, scale) = match choice.place {
         Some(place) => (hudlayout::top_left(place, [width, height], draw.size()), place.scale),
         None => {
