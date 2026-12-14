@@ -21,6 +21,7 @@ mod gametests;
 mod hudlayout;
 mod shockwave;
 mod shockwave_fx;
+mod trader;
 mod zoom;
 
 use mod_api::*;
@@ -35,6 +36,17 @@ pub fn crawl_wanted_here() -> bool {
 /// Server: il giocatore con questo uuid tiene premuto V?
 pub fn crawl_wanted(uuid: u128) -> bool {
     crawl::wanted(uuid)
+}
+
+/// Per i mixin dei dischi (`disc_server`): il numero speciale con cui il server annuncia una nostra
+/// canzone, o None se la canzone non e' nostra.
+pub fn disc_song_id(song: &str) -> Option<i32> {
+    trader::song_id(song)
+}
+
+/// Per il mixin `disc_client`: dal numero speciale al suono e al nome della canzone.
+pub fn disc_song_sound(id: i32) -> Option<(&'static str, &'static str)> {
+    trader::song_sound(id)
 }
 
 /// L'id della mod, lo stesso di `horizon-mod.toml`: serve per leggere i nostri tasti.
@@ -67,6 +79,7 @@ impl Hooks for DroolingFeral {
         crawl::register_payload(r);
         shockwave::register(r);
         deepsea::register(r);
+        trader::register(r);
     }
 
     // ------------------------------------------------------------------ ZOOM (client)
@@ -97,6 +110,7 @@ impl Hooks for DroolingFeral {
             crawl::server_tick(host);
             shockwave::server_tick(host);
             deepsea::server_tick(host);
+            trader::server_tick(host);
         }
     }
 
@@ -196,6 +210,17 @@ impl Hooks for DroolingFeral {
     /// La Deepsea Chest rotta lascia cadere se stessa.
     fn block_drops(&self, _level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
         deepsea::block_drops(event)
+    }
+
+    /// Un'entita' entra nel mondo: se e' un wandering trader, gli diamo il disco di Kindness Luigi.
+    fn entity_join_level(&self, _host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        trader::joined(event.kind, event.entity);
+        Flow::Continue
+    }
+
+    /// Il server prepara i dati del mondo: aggiungiamo la canzone del disco.
+    fn data_pack_files(&self, _host: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
+        trader::data_pack_files(event.files);
     }
 
     /// Una sola Deepsea Chest a testa.

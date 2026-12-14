@@ -1,0 +1,2 @@
+{ "template": "minecraft:music_disc_13",
+  "components": { "minecraft:jukebox_playable": "dfh_drooling_feral:kindness_luigi" } }

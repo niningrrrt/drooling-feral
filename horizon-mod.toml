@@ -1,6 +1,6 @@
 id = "dfh_drooling_feral"
 name = "Drooling Feral Mod"
-version = "0.5.0"
+version = "0.6.0"
 description = "OOOH LA MIA BOCCA PUZZOLENTE!!"
 authors = ["DFH Productions"]
 # Mod NATIVA: il launcher compila src/ contro la build del gioco fissata in [native] (serve la fiducia
@@ -42,3 +42,26 @@ target = "horizon_client::game::remote::Game<'_>::remote_tab_players"
 kind = "RETURN"
 helper = "src/mixins/tab_spectators.rs"
 bindings = [{ name = "value", ty = "Option<(Vec<horizon_client::tab_list::TabPlayer>, bool, Vec<u128>)>", value = "$value" }]
+
+# Disco "Kindness Luigi", lato SERVER: le canzoni delle mod native non entrano nel registro che il
+# server manda ai giocatori, e il jukebox suonerebbe "11". All'inizio di `lan_flush_effects` mandiamo
+# noi l'evento della canzone con un numero speciale.
+[[native.mixin]]
+id = "disc_server"
+target = "horizon_client::game::lan::Game<'_>::lan_flush_effects"
+kind = "HEAD"
+helper = "src/mixins/disc_server.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+# Disco, lato CLIENT: riconosce il numero speciale e suona la nostra canzone.
+[[native.mixin]]
+id = "disc_client"
+target = "horizon_client::game::jukebox::Game<'_>::jukebox_song_event"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/disc_client.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "pos", ty = "[i32; 3]", value = "pos" },
+  { name = "data", ty = "i32", value = "data" },
+]

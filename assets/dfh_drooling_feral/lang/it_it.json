@@ -10,5 +10,7 @@
   "block.dfh_drooling_feral.deepsea_chest": "Deepsea Chest",
   "item.dfh_drooling_feral.deepsea_chest_key": "Chiave della Deepsea Chest",
   "block.dfh_drooling_feral.deepsea_chest.locked": "Questa cassa \u00e8 stata chiusa da %s",
-  "block.dfh_drooling_feral.deepsea_chest.only_one": "Hai gi\u00e0 una Deepsea Chest a %s"
+  "block.dfh_drooling_feral.deepsea_chest.only_one": "Hai gi\u00e0 una Deepsea Chest a %s",
+  "item.dfh_drooling_feral.music_disc_kindness_luigi": "Disco musicale",
+  "jukebox_song.dfh_drooling_feral.kindness_luigi": "Chiavulpes - Kindness Luigi"
 }

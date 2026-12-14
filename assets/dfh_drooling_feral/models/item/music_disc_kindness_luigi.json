@@ -1,0 +1,1 @@
+{ "parent": "minecraft:item/template_music_disc", "textures": { "layer0": "dfh_drooling_feral:item/music_disc_kindness_luigi" } }
