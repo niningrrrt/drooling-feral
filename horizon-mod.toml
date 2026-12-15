@@ -1,6 +1,6 @@
 id = "dfh_drooling_feral"
 name = "Drooling Feral Mod"
-version = "0.6.0"
+version = "0.6.1"
 description = "OOOH LA MIA BOCCA PUZZOLENTE!!"
 authors = ["DFH Productions"]
 # Mod NATIVA: il launcher compila src/ contro la build del gioco fissata in [native] (serve la fiducia
@@ -42,6 +42,16 @@ target = "horizon_client::game::remote::Game<'_>::remote_tab_players"
 kind = "RETURN"
 helper = "src/mixins/tab_spectators.rs"
 bindings = [{ name = "value", ty = "Option<(Vec<horizon_client::tab_list::TabPlayer>, bool, Vec<u128>)>", value = "$value" }]
+
+# Tridente Riptide anche quando NEVICA (client e server): HEAD cancellabile su `in_water_or_rain`,
+# la stessa domanda che il gioco fa sia per caricare il tridente sia per il lancio.
+[[native.mixin]]
+id = "snow_riptide"
+target = "horizon_client::game::trident::Game<'_>::in_water_or_rain"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/snow_riptide.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
 
 # Disco "Kindness Luigi", lato SERVER: le canzoni delle mod native non entrano nel registro che il
 # server manda ai giocatori, e il jukebox suonerebbe "11". All'inizio di `lan_flush_effects` mandiamo
