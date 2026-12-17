@@ -1,4 +1,4 @@
-# Drooling Feral Mod
+# DFH - Core (ex Drooling Feral Mod)
 
 Mod per **Horizon** (Minecraft Java Edition 26.3 riscritto in Rust) di **DFH Productions**.
 
