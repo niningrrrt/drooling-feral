@@ -8,9 +8,8 @@
   "subtitles.dfh_drooling_feral.shockwave_land": "Shockwave Grenade lands",
   "subtitles.dfh_drooling_feral.shockwave_explode": "Shockwave Grenade explodes",
   "block.dfh_drooling_feral.deepsea_chest": "Deepsea Chest",
-  "item.dfh_drooling_feral.deepsea_chest_key": "Deepsea Chest Key",
   "block.dfh_drooling_feral.deepsea_chest.locked": "This chest has been locked by %s",
-  "block.dfh_drooling_feral.deepsea_chest.only_one": "You already have a Deepsea Chest at %s",
+  "block.dfh_drooling_feral.deepsea_chest.only_one": "You already have 2 Deepsea Chests: %s",
   "item.dfh_drooling_feral.music_disc_kindness_luigi": "Music Disc",
   "jukebox_song.dfh_drooling_feral.kindness_luigi": "Chiavulpes - Kindness Luigi"
 }

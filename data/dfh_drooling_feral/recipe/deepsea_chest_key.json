@@ -1,6 +1,0 @@
-{
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": ["minecraft:prismarine_crystals", "minecraft:tripwire_hook"],
-  "result": { "id": "dfh_drooling_feral:deepsea_chest_key", "count": 1 }
-}

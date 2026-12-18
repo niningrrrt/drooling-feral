@@ -1,6 +1,6 @@
-id = "dfh_drooling_feral"
+﻿id = "dfh_drooling_feral"
 name = "DFH - Core"
-version = "0.6.2"
+version = "0.7.0"
 description = "OOOH LA MIA BOCCA PUZZOLENTE!!"
 authors = ["DFH Productions"]
 # Mod NATIVA: il launcher compila src/ contro la build del gioco fissata in [native] (serve la fiducia

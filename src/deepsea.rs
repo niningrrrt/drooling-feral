@@ -6,12 +6,9 @@
 //!   hotbar quando provano ad aprirla, Mining Fatigue VII per 60 secondi appena provano a romperla,
 //!   e comunque non avanzano di un millimetro (velocita' di rottura 0). Esplosioni, Wither, drago,
 //!   pistoni e tramogge non la toccano.
-//! - Un giocatore puo' avere UNA sola Deepsea Chest (il gioco se lo ricorda nei suoi dati).
+//! - Un giocatore puo' avere al massimo DUE Deepsea Chest (il gioco se le ricorda nei suoi dati).
 //! - Nel menu, il tasto sopra le caselle la camuffa da cassa normale (e ritorno) con una
 //!   trasformazione di 1 secondo; poi 2 secondi di attesa prima di poterlo ripremere.
-//! - **Chiave** (in piu'): accovacciato, il proprietario clicca la sua cassa con una Deepsea Chest Key
-//!   e la chiave diventa sua: chi la tiene in mano puo' aprire la cassa (non romperla). Rifarlo con
-//!   una chiave gia' legata cambia la serratura: tutte le chiavi vecchie smettono di funzionare.
 //!
 //! Questo file e' la parte del SERVER (le regole). Disegno della cassa e del menu: `deepsea_client.rs`.
 
@@ -23,8 +20,6 @@ use crate::deepsea_client;
 
 /// Il blocco (e il suo oggetto).
 pub const BLOCK: &str = "dfh_drooling_feral:deepsea_chest";
-/// La chiave.
-pub const KEY_ITEM: &str = "dfh_drooling_feral:deepsea_chest_key";
 /// Il tipo di menu (data/dfh_drooling_feral/horizon/menu/deepsea_chest.json: 54 caselle, 1 dato).
 const MENU: &str = "dfh_drooling_feral:deepsea_chest";
 /// Il numero del tasto "camuffa" nel menu (quello che il client manda con `screen_click`).
@@ -43,7 +38,6 @@ const RECORD_KEY: &str = "dfh_deepsea_chest";
 struct Keys {
     block: BlockKey,
     chest_item: ItemKey,
-    key_item: ItemKey,
     fatigue: EffectKey,
     block_particle: ParticleKey,
 }
@@ -56,7 +50,6 @@ pub fn register(r: &mut dyn Registrar) {
     let keys = Keys {
         block,
         chest_item: r.item_key(BLOCK),
-        key_item: r.item_key(KEY_ITEM),
         fatigue: r.effect_key("minecraft:mining_fatigue"),
         block_particle: r.particle_key("minecraft:block"),
     };
@@ -177,16 +170,14 @@ fn claim(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) {
     let mut data = Compound::new();
     data.insert("Owner".into(), Tag::IntArray(uuid_to_ints(uuid)));
     data.insert("OwnerName".into(), Tag::String(name.as_str().into()));
-    data.insert("Lock".into(), Tag::Long(new_lock(uuid, pos, level.game_time(host).unwrap_or(0))));
     let _ = chest.merge_data(host, data);
     let Some(dimension) = player.dimension(host) else { return };
-    remember(host, player, Some((dimension.to_string(), pos)));
+    remember(host, player, Some((dimension.to_string(), pos)), None);
 }
 
 // ============================================================================ hook (chiamati da lib.rs)
 
-/// Tasto destro su una Deepsea Chest (server): il proprietario la apre (o lega una chiave),
-/// chi ha la chiave giusta la apre, tutti gli altri leggono il messaggio.
+/// Tasto destro su una Deepsea Chest (server): il proprietario la apre, gli altri leggono il messaggio.
 pub fn right_click(host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> Flow {
     let click = event.click;
     let host = match host {
@@ -208,19 +199,7 @@ pub fn right_click(host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> 
         sync_menu_data(host, level, click.pos);
         return Flow::Continue;
     };
-    let lock = lock_of(&data);
-    let held = click.stack.filter(|s| keys().is_some_and(|k| s.item() == k.key_item));
     if click.player == owner {
-        let crouching = host.player(owner).and_then(|p| p.entity().is_crouching(host)).unwrap_or(false);
-        if let (true, Some(stack)) = (crouching, held) {
-            bind_key(host, owner, click.hand, stack, level, click.pos, &data);
-            *event.cancellation_result = InteractionResult::Success;
-            return Flow::Cancel;
-        }
-        sync_menu_data(host, level, click.pos);
-        return Flow::Continue;
-    }
-    if held.is_some_and(|stack| key_lock(stack) == Some(lock)) {
         sync_menu_data(host, level, click.pos);
         return Flow::Continue;
     }
@@ -298,7 +277,8 @@ pub fn break_block(host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -
     // piazzarne un'altra.
     let owner = host.block_entity(level, event.pos).and_then(|c| c.data(host)).and_then(|d| owner_of(&d));
     if let Some(owner) = owner.and_then(|uuid| host.player(uuid)) {
-        remember(host, owner, None);
+        let dimension = player.dimension(host).map(|d| d.to_string());
+        remember(host, owner, None, dimension.map(|d| (d, event.pos)));
     }
     Flow::Continue
 }
@@ -321,7 +301,10 @@ pub fn block_drops(event: &mut BlockDropsEvent<'_>) -> Flow {
     Flow::Continue
 }
 
-/// Un blocco sta per essere piazzato (server): una sola Deepsea Chest a testa.
+/// Quante Deepsea Chest puo' avere un giocatore.
+pub const MAX_CHESTS: usize = 2;
+
+/// Un blocco sta per essere piazzato (server): al massimo [`MAX_CHESTS`] Deepsea Chest a testa.
 pub fn entity_place(host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
     if !is_chest(event.state) {
         return Flow::Continue;
@@ -329,14 +312,17 @@ pub fn entity_place(host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> 
     let Some(entity) = event.placer else { return Flow::Continue };
     let Some(uuid) = entity.uuid(host) else { return Flow::Continue };
     let Some(player) = host.player(uuid) else { return Flow::Continue };
-    let Some((dimension, pos)) = recorded(host, player) else { return Flow::Continue };
-    if !still_there(host, &dimension, pos, uuid) {
+    // Quelle ricordate che non ci sono piu' (rotte da un admin, mondo cambiato) non contano.
+    let all = recorded(host, player);
+    let alive: Vec<(String, [i32; 3])> = all.iter().filter(|(d, p)| still_there(host, d, *p, uuid)).cloned().collect();
+    if alive.len() != all.len() {
+        write_records(host, player, &alive);
+    }
+    if alive.len() < MAX_CHESTS {
         return Flow::Continue;
     }
-    let line = Text::translate(
-        "block.dfh_drooling_feral.deepsea_chest.only_one",
-        vec![Text::literal(format!("{} {} {}", pos[0], pos[1], pos[2]))],
-    );
+    let places: Vec<String> = alive.iter().map(|(_, p)| format!("{} {} {}", p[0], p[1], p[2])).collect();
+    let line = Text::translate("block.dfh_drooling_feral.deepsea_chest.only_one", vec![Text::literal(places.join(", "))]);
     let _ = player.action_bar(host, line);
     Flow::Cancel
 }
@@ -436,73 +422,6 @@ fn crumble(host: &mut dyn ServerHost) {
 
 // ============================================================================ chiave
 
-/// Lega la chiave in mano alla cassa (o, se era gia' di questa cassa, cambia la serratura).
-fn bind_key(
-    host: &mut dyn ServerHost,
-    owner: u128,
-    hand: Hand,
-    stack: &ItemStack,
-    level: LevelRef,
-    pos: [i32; 3],
-    data: &Compound,
-) {
-    let Some(player) = host.player(owner) else { return };
-    let mut lock = lock_of(data);
-    if key_lock(stack) == Some(lock) {
-        // Chiave gia' di questa cassa: serratura nuova, tutte le altre chiavi non vanno piu'.
-        lock = new_lock(owner, pos, level.game_time(host).unwrap_or(0));
-        if let Some(chest) = host.block_entity(level, pos) {
-            let mut change = Compound::new();
-            change.insert("Lock".into(), Tag::Long(lock));
-            let _ = chest.merge_data(host, change);
-        }
-    }
-    let mut key = stack.clone();
-    let mut custom = Compound::new();
-    custom.insert("DeepseaLock".into(), Tag::Long(lock));
-    let mut patch = Compound::new();
-    patch.insert("minecraft:custom_data".into(), Tag::Compound(custom));
-    // La riga sotto il nome: di chi e' e dove sta la cassa (grigia, non in corsivo).
-    let mut line = Compound::new();
-    line.insert("text".into(), Tag::String(format!("{} · {} {} {}", owner_name(data), pos[0], pos[1], pos[2]).as_str().into()));
-    line.insert("color".into(), Tag::String("gray".into()));
-    line.insert("italic".into(), Tag::Byte(0));
-    patch.insert("minecraft:lore".into(), Tag::List(vec![Tag::Compound(line)]));
-    if key.apply_components(&patch).is_err() {
-        return;
-    }
-    let slot = match hand {
-        Hand::Main => player.selected_slot(host).map(|s| s as u32),
-        _ => Some(40),
-    };
-    if let Some(slot) = slot {
-        let _ = player.set_inventory_slot(host, slot, Some(key));
-    }
-    let _ = level.play_sound(host, "minecraft:item.lodestone_compass.lock", center(pos), SoundSource::Players, 1.0, 1.0);
-}
-
-/// La serratura scritta su una chiave, se e' legata.
-fn key_lock(stack: &ItemStack) -> Option<i64> {
-    let custom = stack.components()?.as_nbt().get(&"minecraft:custom_data".into())?;
-    let Tag::Compound(custom) = custom else { return None };
-    match custom.get(&"DeepseaLock".into())? {
-        Tag::Long(lock) => Some(*lock),
-        _ => None,
-    }
-}
-
-/// Un numero di serratura nuovo (non serve che sia segreto: basta che sia diverso ogni volta).
-fn new_lock(owner: u128, pos: [i32; 3], tick: i64) -> i64 {
-    // CONCETTO RUST - `wrapping_mul`: moltiplica senza "andare in errore" se il numero e' troppo
-    // grande (riparte dal basso, come il contachilometri di una vecchia auto).
-    let mut x = (owner as u64) ^ ((owner >> 64) as u64) ^ (tick as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    for c in pos {
-        x = (x ^ c as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    }
-    x ^= x >> 31;
-    x as i64
-}
-
 // ============================================================================ aiuti
 
 /// Il proprietario salvato nella cassa (`Owner`, 4 interi come gli UUID vanilla).
@@ -517,13 +436,6 @@ fn owner_name(data: &Compound) -> String {
     match data.get(&"OwnerName".into()) {
         Some(Tag::String(name)) => name.to_string_lossy(),
         _ => "?".into(),
-    }
-}
-
-fn lock_of(data: &Compound) -> i64 {
-    match data.get(&"Lock".into()) {
-        Some(Tag::Long(lock)) => *lock,
-        _ => 0,
     }
 }
 
@@ -600,30 +512,54 @@ pub fn with_property(text: &str, name: &str, value: &str) -> Option<String> {
     found.then(|| format!("{block}[{}]", pairs.join(",")))
 }
 
-/// Ricorda (o dimentica, con `None`) dove sta la Deepsea Chest del giocatore.
-fn remember(host: &mut dyn ServerHost, player: PlayerRef, place: Option<(String, [i32; 3])>) {
+/// Aggiunge (`add`) o toglie (`remove`) una Deepsea Chest dalla lista del giocatore.
+fn remember(host: &mut dyn ServerHost, player: PlayerRef, add: Option<(String, [i32; 3])>, remove: Option<(String, [i32; 3])>) {
+    let mut list = recorded(host, player);
+    if let Some(r) = remove {
+        list.retain(|c| *c != r);
+    }
+    if let Some(a) = add {
+        list.retain(|c| *c != a);
+        list.push(a);
+    }
+    write_records(host, player, &list);
+}
+
+/// Scrive la lista nei dati del giocatore (`{Chests:[{Dim,Pos}, ...]}`).
+fn write_records(host: &mut dyn ServerHost, player: PlayerRef, list: &[(String, [i32; 3])]) {
     let Some(mut data) = player.persistent_data(host) else { return };
-    match place {
-        Some((dimension, pos)) => {
-            let mut record = Compound::new();
-            record.insert("Dim".into(), Tag::String(dimension.as_str().into()));
-            record.insert("Pos".into(), Tag::IntArray(pos.to_vec()));
-            data.insert(RECORD_KEY.into(), Tag::Compound(record));
-        }
-        None => {
-            data.remove(&RECORD_KEY.into());
-        }
+    if list.is_empty() {
+        data.remove(&RECORD_KEY.into());
+    } else {
+        let chests = list
+            .iter()
+            .map(|(dimension, pos)| {
+                let mut c = Compound::new();
+                c.insert("Dim".into(), Tag::String(dimension.as_str().into()));
+                c.insert("Pos".into(), Tag::IntArray(pos.to_vec()));
+                Tag::Compound(c)
+            })
+            .collect();
+        let mut record = Compound::new();
+        record.insert("Chests".into(), Tag::List(chests));
+        data.insert(RECORD_KEY.into(), Tag::Compound(record));
     }
     let _ = player.set_persistent_data(host, data);
 }
 
-/// Dove il giocatore ha la sua Deepsea Chest, secondo i suoi dati.
-fn recorded(host: &dyn Host, player: PlayerRef) -> Option<(String, [i32; 3])> {
-    let data = player.persistent_data(host)?;
-    let Tag::Compound(record) = data.get(&RECORD_KEY.into())? else { return None };
-    let Some(Tag::String(dimension)) = record.get(&"Dim".into()) else { return None };
-    let Some(Tag::IntArray(pos)) = record.get(&"Pos".into()) else { return None };
-    (pos.len() == 3).then(|| (dimension.to_string_lossy(), [pos[0], pos[1], pos[2]]))
+/// Le Deepsea Chest del giocatore secondo i suoi dati (anche il vecchio formato con UNA cassa).
+fn recorded(host: &dyn Host, player: PlayerRef) -> Vec<(String, [i32; 3])> {
+    let one = |c: &Compound| -> Option<(String, [i32; 3])> {
+        let Some(Tag::String(dimension)) = c.get(&"Dim".into()) else { return None };
+        let Some(Tag::IntArray(pos)) = c.get(&"Pos".into()) else { return None };
+        (pos.len() == 3).then(|| (dimension.to_string_lossy(), [pos[0], pos[1], pos[2]]))
+    };
+    let Some(data) = player.persistent_data(host) else { return Vec::new() };
+    let Some(Tag::Compound(record)) = data.get(&RECORD_KEY.into()) else { return Vec::new() };
+    match record.get(&"Chests".into()) {
+        Some(Tag::List(list)) => list.iter().filter_map(|t| if let Tag::Compound(c) = t { one(c) } else { None }).collect(),
+        _ => one(record).into_iter().collect(),
+    }
 }
 
 /// La cassa ricordata esiste ancora ed e' sua? Se il chunk non e' caricato non si puo' sapere:
@@ -666,11 +602,5 @@ mod tests {
             Some("dfh_drooling_feral:deepsea_chest[disguised=true,facing=north,lit=false,open=false]")
         );
         assert_eq!(with_property(text, "nope", "x"), None);
-    }
-
-    #[test]
-    fn serrature_diverse() {
-        assert_ne!(new_lock(1, [0, 0, 0], 5), new_lock(1, [0, 0, 0], 6));
-        assert_ne!(new_lock(1, [0, 0, 0], 5), new_lock(2, [0, 0, 0], 5));
     }
 }
